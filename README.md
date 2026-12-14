@@ -8,7 +8,7 @@ Plan a trip day by day, keep a shared photo diary with the people on it, and sha
 
 Mobile first (375–430 px), centered at 480 px on larger screens.
 
-> **Status:** M1 (scaffold) and M2 (sign-in and trips) are done. See [`plan.md`](plan.md) for the milestones and what's next.
+> **Status:** M1 (scaffold), M2 (sign-in and trips) and M3 (day plan) are done. See [`plan.md`](plan.md) for the milestones and what's next.
 
 ## Docs
 

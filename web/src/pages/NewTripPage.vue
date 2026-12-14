@@ -1,74 +1,36 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { computed, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { ApiError } from '@/api/client'
-import { searchPlaces } from '@/api/geo'
 import { createTrip } from '@/api/trips'
 import Icon from '@/components/ui/Icon.vue'
 import PillButton from '@/components/ui/PillButton.vue'
+import PlaceResults from '@/components/ui/PlaceResults.vue'
 import { countDays, pluralDays } from '@/composables/format'
+import { usePlaceSearch } from '@/composables/usePlaceSearch'
 import { useToastStore } from '@/stores/toast'
 import type { Place } from '@/types/geo'
 
 const MAX_TRIP_DAYS = 60 // app/trips/const.py
-const SEARCH_DEBOUNCE_MS = 400
 
 const router = useRouter()
 const toast = useToastStore()
 
 const title = ref('')
 const country = ref('')
-const cityQuery = ref('')
-const place = ref<Place | null>(null)
 const startDate = ref('')
 const endDate = ref('')
 
-const results = ref<Place[]>([])
-const searching = ref(false)
-const searchError = ref<string | null>(null)
 const submitError = ref<string | null>(null)
 const submitting = ref(false)
 
-let debounce: ReturnType<typeof setTimeout> | undefined
-let inflight: AbortController | null = null
-
-watch(cityQuery, (query) => {
-  if (place.value && query === place.value.name) return
-  place.value = null
-  clearTimeout(debounce)
-  inflight?.abort()
-  results.value = []
-  searchError.value = null
-  if (query.trim().length < 2) return
-  debounce = setTimeout(() => void runSearch(query.trim()), SEARCH_DEBOUNCE_MS)
-})
-
-async function runSearch(query: string): Promise<void> {
-  const controller = new AbortController()
-  inflight = controller
-  searching.value = true
-  try {
-    results.value = await searchPlaces(query, controller.signal)
-  } catch (e) {
-    if (e instanceof DOMException && e.name === 'AbortError') return
-    searchError.value = e instanceof ApiError ? e.message : 'Place search failed.'
-  } finally {
-    if (inflight === controller) searching.value = false
-  }
-}
+const { query: cityQuery, place, results, searching, error: searchError, choose: choosePlace } = usePlaceSearch()
 
 function choose(next: Place): void {
-  place.value = next
-  cityQuery.value = next.name
-  results.value = []
+  choosePlace(next)
   if (next.country && !country.value.trim()) country.value = next.country
   if (!title.value.trim()) title.value = next.country ?? next.name
 }
-
-onBeforeUnmount(() => {
-  clearTimeout(debounce)
-  inflight?.abort()
-})
 
 const dayCount = computed(() => countDays(startDate.value, endDate.value))
 const datesError = computed(() => {
@@ -152,14 +114,7 @@ async function submit(): Promise<void> {
           <template v-else-if="cityQuery.trim().length >= 2 && !results.length">Pick a place from the list</template>
           <template v-else>Weather and the time zone come from this place</template>
         </p>
-        <ul v-if="results.length" class="results" aria-label="Places">
-          <li v-for="r in results" :key="`${r.lat},${r.lng}`">
-            <button type="button" class="result" @click="choose(r)">
-              <span class="result-name">{{ r.name }}</span>
-              <span class="result-label">{{ r.label }}</span>
-            </button>
-          </li>
-        </ul>
+        <PlaceResults v-if="results.length" :places="results" @choose="choose" />
       </div>
 
       <div class="field">
@@ -226,49 +181,6 @@ async function submit(): Promise<void> {
   display: flex;
   flex-direction: column;
   gap: 14px;
-}
-
-.results {
-  display: flex;
-  flex-direction: column;
-  margin: 0;
-  padding: var(--s1) 0;
-  list-style: none;
-  border: var(--border-thin);
-  border-radius: 20px;
-  background: var(--surface);
-  overflow: hidden;
-}
-
-.results li + li {
-  border-top: 1px solid var(--line);
-}
-
-.result {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 2px;
-  width: 100%;
-  min-height: 52px;
-  padding: var(--s2) var(--s5);
-  border: 0;
-  background: transparent;
-  text-align: left;
-}
-
-.result-name {
-  font-size: 15px;
-  font-weight: 600;
-}
-
-.result-label {
-  font-size: 12px;
-  color: var(--muted);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  max-width: 100%;
 }
 
 .dates {

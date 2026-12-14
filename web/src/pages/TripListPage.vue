@@ -6,7 +6,7 @@ import { listTrips } from '@/api/trips'
 import MemberAvatars from '@/components/trip/MemberAvatars.vue'
 import LogoMark from '@/components/ui/LogoMark.vue'
 import PillButton from '@/components/ui/PillButton.vue'
-import { formatDateRange, pluralDays } from '@/composables/format'
+import { currentDayIndex, formatDateRange, pluralDays } from '@/composables/format'
 import { useAuthStore } from '@/stores/auth'
 import { useToastStore } from '@/stores/toast'
 import type { Trip } from '@/types/trip'
@@ -26,6 +26,11 @@ onMounted(async () => {
     error.value = e instanceof ApiError ? e.message : "Couldn't load your trips."
   }
 })
+
+/** Open the trip on today's page while it's on, otherwise on its first day. */
+function dayLink(trip: Trip): string {
+  return `/trips/${trip.id}/days/${currentDayIndex(trip.start_date, trip.end_date, trip.timezone)}`
+}
 
 function inviteUrl(trip: Trip): string {
   return `${window.location.origin}/join/${trip.invite_code}`
@@ -86,7 +91,9 @@ async function signOut(): Promise<void> {
           <div class="card-top">
             <div class="card-text">
               <p class="eyebrow">{{ trip.country }} · {{ trip.base_city }}</p>
-              <h2 :id="`trip-${trip.id}`">{{ trip.title }}</h2>
+              <h2 :id="`trip-${trip.id}`">
+                <RouterLink class="open" :to="dayLink(trip)">{{ trip.title }}</RouterLink>
+              </h2>
               <p class="muted">{{ formatDateRange(trip.start_date, trip.end_date) }} · {{ pluralDays(trip.day_count) }}</p>
             </div>
             <MemberAvatars :members="trip.members" ring="surface" />
@@ -186,6 +193,7 @@ async function signOut(): Promise<void> {
 }
 
 .card {
+  position: relative;
   display: flex;
   flex-direction: column;
   gap: 14px;
@@ -217,5 +225,23 @@ async function signOut(): Promise<void> {
 h2 {
   font-size: 30px;
   overflow-wrap: anywhere;
+}
+
+/* The whole card opens the trip; the invite button sits above the link. */
+.open {
+  color: inherit;
+  text-decoration: none;
+}
+
+.open::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: var(--radius-card);
+}
+
+.card :deep(button) {
+  position: relative;
+  z-index: 1;
 }
 </style>

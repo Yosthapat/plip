@@ -1,5 +1,6 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
+import DayPlanPage from '@/pages/DayPlanPage.vue'
 import JoinPage from '@/pages/JoinPage.vue'
 import NewTripPage from '@/pages/NewTripPage.vue'
 import SignInPage from '@/pages/SignInPage.vue'
@@ -21,6 +22,13 @@ export const router = createRouter({
     { path: '/signin', name: 'signin', component: SignInPage, meta: { guestOnly: true } },
     { path: '/trips', name: 'trips', component: TripListPage, meta: { requiresAuth: true } },
     { path: '/trips/new', name: 'new-trip', component: NewTripPage, meta: { requiresAuth: true } },
+    { path: '/trips/:tripId', redirect: (to) => `/trips/${String(to.params.tripId)}/days/0` },
+    {
+      path: '/trips/:tripId/days/:dayIndex(\\d+)',
+      name: 'day',
+      component: DayPlanPage,
+      meta: { requiresAuth: true },
+    },
     { path: '/join/:inviteCode', name: 'join', component: JoinPage },
     { path: '/:pathMatch(.*)*', redirect: '/trips' },
   ],

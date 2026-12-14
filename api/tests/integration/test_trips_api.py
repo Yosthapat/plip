@@ -22,26 +22,50 @@ JAPAN = {
     "start_date": "2026-12-10",
     "end_date": "2026-12-17",
 }
-WRITE_BODY: dict[str, Any] = {"title": "Renamed"}
+SCOPE_KEYS = ("{trip_id}", "{day_id}", "{stop_id}")
+STOP = {"time": "10:00", "name": "Senso-ji", "category": "sight", "lat": 35.7148, "lng": 139.7967}
+
+
+def write_body(method: str, path: str, ids: dict[str, str]) -> dict[str, Any] | None:
+    """A valid body for each write, so only access control can refuse it."""
+    if method not in {"POST", "PUT", "PATCH"}:
+        return None
+    if path.endswith("/stops/order"):
+        return {"stop_ids": [ids["{stop_id}"]]}
+    if path.endswith("/stops"):
+        return STOP
+    if "{stop_id}" in path:
+        return {"name": "Renamed"}
+    return {"title": "Renamed"}
 
 
 def trip_scoped_routes(app: FastAPI) -> list[tuple[str, str]]:
-    """Every (method, path) in the API whose path names a trip."""
+    """Every (method, path) in the API whose path names a trip, or a day or stop in one."""
     paths: dict[str, dict[str, Any]] = app.openapi()["paths"]
     found = [
         (method.upper(), path)
         for path, operations in paths.items()
-        if "{trip_id}" in path
+        if any(key in path for key in SCOPE_KEYS)
         for method in operations
     ]
-    assert len(found) >= 3
+    assert len(found) >= 10
     return found
 
 
-async def call(client: AsyncClient, method: str, path: str, trip_id: str) -> Any:
-    url = path.replace("{trip_id}", trip_id)
-    body = WRITE_BODY if method in {"POST", "PUT", "PATCH"} else None
-    return await client.request(method, url, json=body)
+async def call(client: AsyncClient, method: str, path: str, ids: dict[str, str]) -> Any:
+    url = path
+    for key, value in ids.items():
+        url = url.replace(key, value)
+    return await client.request(method, url, json=write_body(method, path, ids))
+
+
+async def trip_ids(client: AsyncClient, trip: dict[str, Any]) -> dict[str, str]:
+    """Ids for the trip, its first day and a stop on that day."""
+    days = (await client.get(f"/api/v1/trips/{trip['id']}/days")).json()
+    day_id = days[0]["id"]
+    added = await client.post(f"/api/v1/days/{day_id}/stops", json=STOP)
+    assert added.status_code == 201, added.text
+    return {"{trip_id}": trip["id"], "{day_id}": day_id, "{stop_id}": added.json()["stops"][0]["id"]}
 
 
 async def create_japan(client: AsyncClient) -> dict[str, Any]:
@@ -70,9 +94,10 @@ async def test_non_member_gets_not_member_on_every_trip_route(app: FastAPI, make
     owner = await make_client("you@example.com")
     stranger = await make_client("stranger@example.com")
     trip = await create_japan(owner)
+    ids = await trip_ids(owner, trip)
 
     for method, path in trip_scoped_routes(app):
-        response = await call(stranger, method, path, trip["id"])
+        response = await call(stranger, method, path, ids)
         assert response.status_code == 403, (method, path, response.text)
         assert response.json()["error"]["code"] == "not_member", (method, path)
 
@@ -86,6 +111,7 @@ async def test_viewer_gets_read_only_on_every_write(
     owner = await make_client("you@example.com")
     viewer = await make_client("viewer@example.com")
     trip = await create_japan(owner)
+    ids = await trip_ids(owner, trip)
     viewer_id = await session.scalar(select(User.id).where(User.email == "viewer@example.com"))
     session.add(TripMember(trip_id=uuid.UUID(trip["id"]), user_id=viewer_id, role=MemberRole.VIEWER))
     await session.commit()
@@ -93,7 +119,7 @@ async def test_viewer_gets_read_only_on_every_write(
     writes = [(m, p) for m, p in trip_scoped_routes(app) if m not in {"GET", "HEAD", "OPTIONS"}]
     assert writes
     for method, path in writes:
-        response = await call(viewer, method, path, trip["id"])
+        response = await call(viewer, method, path, ids)
         assert response.status_code == 403, (method, path, response.text)
         assert response.json()["error"]["code"] == "read_only", (method, path)
 

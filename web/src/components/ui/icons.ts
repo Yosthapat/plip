@@ -21,6 +21,7 @@ export const ICON_PATHS = {
   book: 'M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3zM5 17a3 3 0 0 1 3-3h11',
   share: 'M12 15V3M7 8l5-5 5 5M5 13v7h14v-7',
   download: 'M12 3v12M7 10l5 5 5-5M5 21h14',
+  pencil: 'M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4',
 } as const
 
 export type IconName = keyof typeof ICON_PATHS

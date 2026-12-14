@@ -51,3 +51,14 @@ async def test_nominatim_errors_become_unavailable() -> None:
     respx.get(NOMINATIM_SEARCH_URL).mock(return_value=httpx.Response(503))
     with pytest.raises(GeoUnavailableError):
         await search_places("Osaka", UA)
+
+
+@respx.mock
+async def test_near_biases_the_search_with_a_viewbox() -> None:
+    route = respx.get(NOMINATIM_SEARCH_URL).mock(return_value=httpx.Response(200, json=NOMINATIM_TOKYO))
+    await search_places("Tokyo", UA)
+    await search_places("Tokyo", UA, near=(35.6762, 139.6503))
+
+    assert route.call_count == 2  # a different place is a different cache entry
+    assert "viewbox" not in route.calls[0].request.url.params
+    assert route.calls[1].request.url.params["viewbox"] == "138.65,36.68,140.65,34.68"

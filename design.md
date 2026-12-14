@@ -125,6 +125,7 @@ Inline SVG with `viewBox="0 0 24 24"`, `fill="none"`, `stroke="currentColor"`, r
 | book | `M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3zM5 17a3 3 0 0 1 3-3h11` |
 | share | `M12 15V3M7 8l5-5 5 5M5 13v7h14v-7` |
 | download | `M12 3v12M7 10l5 5 5-5M5 21h14` |
+| pencil | `M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4` |
 
 ## Screens
 
@@ -152,7 +153,11 @@ Interactions:
   - Category chips: Sight, Food, View, Stay, Transport
   - "Add to Day N" button, disabled until a place is chosen
 - After adding, the list re-sorts by time and the toast says "Added to Day N".
-- Long-press a row, or use its drag handle, to reorder (M3).
+- Long-press a row, or drag its time (the drag handle), to reorder (M3). The time also works as a keyboard handle: ↑/↓ move the stop one place.
+  - The list stays sorted by time, so the dropped stop gets a time between its new neighbours, and the toast says "Moved to 11:30" (rules in `plan.md`, "Reordering").
+  - While a row is lifted it gets a `--surface` background and a 2 px `--ink` outline (no shadow), and the travel gaps hide until the new order is saved.
+- Tapping a row opens the same sheet to edit the stop, with "Remove stop" (tap twice to confirm).
+- Viewers see the list without Add, rename, drag or reaction buttons.
 
 ### Diary (`/trips/:tripId/diary`)
 

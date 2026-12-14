@@ -5,7 +5,10 @@ from pydantic import BaseModel
 from app.auth.router import router as auth_router
 from app.config import get_settings
 from app.errors import register_error_handlers
+from app.days.router import router as days_router
 from app.geo.router import router as geo_router
+from app.reactions.router import router as reactions_router
+from app.stops.router import router as stops_router
 from app.trips.router import router as trips_router
 
 
@@ -34,6 +37,9 @@ def create_app() -> FastAPI:
 
     api.include_router(auth_router)
     api.include_router(trips_router)
+    api.include_router(days_router)
+    api.include_router(stops_router)
+    api.include_router(reactions_router)
     api.include_router(geo_router)
     app.include_router(api)
     return app

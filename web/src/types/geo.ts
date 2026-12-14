@@ -6,3 +6,8 @@ export interface Place {
   lng: number
   country: string | null
 }
+
+export interface LatLng {
+  lat: number
+  lng: number
+}

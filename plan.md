@@ -69,6 +69,11 @@ Relationships:
   - Under 1.5 km: walking at 4.5 km/h, labelled `≈ 12 min walk`.
   - Otherwise: riding at 45 km/h, labelled `≈ 2 h 6 min ride`.
   - The minimum is 3 min.
+- **Reordering (drag changes the time):** the list is always sorted by time, so dropping a stop between two others gives it a time between theirs:
+  - halfway between its new neighbours, rounded to 5 min (10:00 and 13:00 → 11:30);
+  - dropped first: 1 h before the next stop (not before 00:00); dropped last: 1 h after the previous one (not after 23:55);
+  - if it already fits where it was dropped, it keeps its time. Stops with the same time keep the dragged order (`position`).
+  - The toast says the new time: "Moved to 11:30".
 - **Stop temperature:** the hourly temperature from Open-Meteo at the stop's time. With no hourly data, interpolate: `lo + (hi − lo) × max(0, 1 − |hour − 14| / 8)`.
 
 ## API (`/api/v1`)
@@ -88,7 +93,7 @@ Relationships:
 | GET, PATCH | `/days/{day_id}` | Day detail with stops, distance, gaps and weather; rename the day |
 | POST | `/days/{day_id}/stops` | Add a stop |
 | PATCH, DELETE | `/stops/{stop_id}` | Edit or delete a stop |
-| PUT | `/days/{day_id}/stops/order` | Reorder the day's stops; body `{ "stop_ids": [...] }` |
+| PUT | `/days/{day_id}/stops/order` | Reorder the day's stops; body `{ "stop_ids": [...], "moved_stop_id": "…" }`. Stops stay sorted by time, so a stop dropped out of time order gets a new time (see "Reordering" below). Returns the day and the stops whose time changed. |
 | POST | `/stops/{stop_id}/photos/upload-url` | Get a presigned PUT URL |
 | POST | `/stops/{stop_id}/photos` | Confirm an upload and save its metadata |
 | PATCH, DELETE | `/photos/{photo_id}` | Edit the caption or pin; delete a photo |
@@ -96,7 +101,7 @@ Relationships:
 | PUT, DELETE | `/reactions` | Set or clear my reaction. Body `{target_type, target_id, emoji}` |
 | GET, POST | `/days/{day_id}/feelings` | List or write feelings for a day |
 | GET, PUT | `/days/{day_id}/share-card` | Read or save the share-card settings |
-| GET | `/geo/search?q=` | Place search, proxied to Nominatim |
+| GET | `/geo/search?q=&near_lat=&near_lng=` | Place search, proxied to Nominatim. `near_*` (the trip's base city) puts nearby results first. |
 
 Errors always use `{"error": {"code": "...", "message": "..."}}`. The codes are:
 
@@ -204,17 +209,17 @@ Build:
 
 - The DayStrip, the day header (with an editable title) and the stop list.
 - `AddStopSheet`: place search through Nominatim, time and category.
-- Edit and delete stops; drag to reorder.
+- Edit and delete stops; drag to reorder. Dragging changes the stop's time (see "Reordering").
 - TravelGap labels and the day distance.
-- Reactions on stops.
+- Reactions on stops (a smile; viewers see the count but can't react).
 - Google Maps links for one stop and for the whole day.
 
 Acceptance:
 
-- [ ] Stops always show sorted by time, and the order survives a reload.
-- [ ] Unit test: the haversine distance from Tokyo Tower (35.6586, 139.7454) to Oshino Hakkai (35.4606, 138.8330) is between 80 and 90 km.
-- [ ] Unit test: a 0.8 km gap shows as a walk, and an 85 km gap shows as `≈ 1 h 53 min ride`.
-- [ ] Tapping a reaction again removes it. Each user has one reaction per stop.
+- [x] Stops always show sorted by time, and the order survives a reload.
+- [x] Unit test: the haversine distance from Tokyo Tower (35.6586, 139.7454) to Oshino Hakkai (35.4606, 138.8330) is between 80 and 90 km.
+- [x] Unit test: a 0.8 km gap shows as a walk, and an 85 km gap shows as `≈ 1 h 53 min ride`.
+- [x] Tapping a reaction again removes it. Each user has one reaction per stop.
 
 ### M4 — Weather
 

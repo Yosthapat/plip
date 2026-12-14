@@ -42,3 +42,49 @@ export function formatDateRange(startIso: string, endIso: string): string {
 export function pluralDays(count: number): string {
   return `${count} ${count === 1 ? 'day' : 'days'}`
 }
+
+const weekdayDayMonth = new Intl.DateTimeFormat('en-GB', {
+  weekday: 'short',
+  day: 'numeric',
+  month: 'short',
+  timeZone: 'UTC',
+})
+
+/** "Sat 12 Dec" */
+export function formatDayDate(iso: string): string {
+  const date = parseIsoDate(iso)
+  return date ? weekdayDayMonth.format(date).replace(',', '') : ''
+}
+
+/** "12 Dec" */
+export function formatDayMonth(iso: string): string {
+  const date = parseIsoDate(iso)
+  return date ? dayMonth.format(date) : ''
+}
+
+/** Today's date (YYYY-MM-DD) in a time zone. */
+export function todayIn(timeZone: string): string {
+  try {
+    return new Intl.DateTimeFormat('en-CA', { timeZone }).format(new Date())
+  } catch {
+    return new Intl.DateTimeFormat('en-CA').format(new Date())
+  }
+}
+
+/** The day index for today if the trip is on, else 0 (the first day). */
+export function currentDayIndex(startIso: string, endIso: string, timeZone: string): number {
+  const today = todayIn(timeZone)
+  if (today < startIso || today > endIso) return 0
+  return (countDays(startIso, today) ?? 1) - 1
+}
+
+export function pluralStops(count: number): string {
+  return `${count} ${count === 1 ? 'stop' : 'stops'}`
+}
+
+/** "HH:MM" plus minutes, kept inside the day (00:00–23:55). */
+export function addMinutes(hhmm: string, minutes: number): string {
+  const [h = 0, m = 0] = hhmm.split(':').map(Number)
+  const total = Math.min(23 * 60 + 55, Math.max(0, h * 60 + m + minutes))
+  return `${String(Math.floor(total / 60)).padStart(2, '0')}:${String(total % 60).padStart(2, '0')}`
+}

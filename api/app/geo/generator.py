@@ -8,6 +8,7 @@ import httpx
 
 from app.geo.const import (
     NOMINATIM_MIN_INTERVAL_SECONDS,
+    NEAR_VIEWBOX_DEGREES,
     NOMINATIM_SEARCH_URL,
     SEARCH_CACHE_MAX_ENTRIES,
     SEARCH_CACHE_TTL_SECONDS,
@@ -47,8 +48,21 @@ def _parse(item: dict[str, Any]) -> PlaceOut | None:
     return PlaceOut(name=name, label=label or name, lat=lat, lng=lng, country=country)
 
 
-async def search_places(query: str, user_agent: str) -> list[PlaceOut]:
+async def search_places(query: str, user_agent: str, near: tuple[float, float] | None = None) -> list[PlaceOut]:
+    """`near` (lat, lng) prefers results around that point without excluding others."""
     key = " ".join(query.lower().split())
+    params: dict[str, str | int] = {
+        "q": query,
+        "format": "jsonv2",
+        "addressdetails": 1,
+        "limit": SEARCH_RESULT_LIMIT,
+        "accept-language": "en",
+    }
+    if near is not None:
+        lat, lng = round(near[0], 2), round(near[1], 2)
+        d = NEAR_VIEWBOX_DEGREES
+        params["viewbox"] = f"{lng - d:.2f},{lat + d:.2f},{lng + d:.2f},{lat - d:.2f}"
+        key = f"{key}@{lat},{lng}"
     cached = _cache.get(key)
     if cached is not None and time.monotonic() < cached[0]:
         return cached[1]
@@ -61,16 +75,7 @@ async def search_places(query: str, user_agent: str) -> list[PlaceOut]:
             async with httpx.AsyncClient(
                 timeout=HTTP_TIMEOUT_SECONDS, headers={"User-Agent": user_agent}
             ) as client:
-                response = await client.get(
-                    NOMINATIM_SEARCH_URL,
-                    params={
-                        "q": query,
-                        "format": "jsonv2",
-                        "addressdetails": 1,
-                        "limit": SEARCH_RESULT_LIMIT,
-                        "accept-language": "en",
-                    },
-                )
+                response = await client.get(NOMINATIM_SEARCH_URL, params=params)
                 response.raise_for_status()
                 payload = response.json()
         except (httpx.HTTPError, ValueError) as exc:
