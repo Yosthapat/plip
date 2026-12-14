@@ -35,7 +35,7 @@ If the code and these docs disagree, the docs win. If the docs are unclear, ask 
 | Storage | S3-compatible: MinIO in dev, Cloudflare R2 in prod |
 | Packages | PDM (backend), npm (frontend) |
 | Dev env | Local, no Docker: Postgres 16 installed natively, `pdm run dev` and `npm run dev`. See `README.md`. |
-| Hosting | Cloudflare (Pages for the web app, R2 for photos). Where the API and Postgres run is still open; see "Later" in `plan.md`. |
+| Hosting | Free plans only: Cloudflare Pages + R2, Render (API), Neon (Postgres). See "Later" in `plan.md`. |
 
 ## Commands
 

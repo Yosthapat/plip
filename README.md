@@ -163,20 +163,31 @@ See [`.env.example`](.env.example) for the full list with comments.
 
 ## Deploy
 
-The target is **Cloudflare**:
+Every service below is on a **free plan**. Nothing here needs a paid subscription.
 
-- **Web app:** Cloudflare Pages. Build command `npm run build`, output directory `web/dist`, and set `VITE_API_BASE_URL` to the API's URL.
-- **Photos:** Cloudflare R2. Point the `S3_*` variables at the R2 endpoint.
+```text
+browser ──> Cloudflare Pages (web app, *.pages.dev)
+              └─ /api/*  Pages Function proxy ──> Render (FastAPI, free) ──> Neon (Postgres, free)
+browser ──> Cloudflare R2 (photos, presigned URLs)
+```
 
-Cloudflare can't run FastAPI with Postgres directly, so these need a home too:
+| Need | Service (free plan) | Limits to know |
+| --- | --- | --- |
+| Web app | Cloudflare Pages | Generous; free `*.pages.dev` domain |
+| `/api` proxy | Cloudflare Pages Functions | 100,000 requests/day |
+| API (FastAPI) | Render free web service | Sleeps after 15 min idle; the first request then takes about 1 min. 750 h/month. |
+| Postgres | Neon free plan | 1 GB per project, scales to zero, no card needed |
+| Photos | Cloudflare R2 | 10 GB storage, free egress. Cloudflare may ask for a payment method to enable R2. |
+| Magic-link email | Gmail SMTP with an app password | About 500/day, no domain needed |
 
-| Need | Options |
-| --- | --- |
-| API (FastAPI) | Cloudflare Containers (Workers Paid plan), Fly.io, Render or Railway |
-| Postgres | Neon or Supabase (both have free tiers) |
-| Magic-link email (M2) | Resend or similar |
+Notes:
 
-Deployment isn't part of a milestone yet. It's listed under "Later" in `plan.md`.
+- **Why the proxy:** the API signs you in with an httpOnly cookie. If the web app (`pages.dev`) called the API (`onrender.com`) directly, the cookie would be third-party and browsers would drop it. The Pages Function serves `/api/*` from the web app's own origin.
+- **Don't use Render's free Postgres:** it expires after 30 days. Use Neon.
+- **No card for R2?** Use Supabase Storage instead (S3-compatible, 1 GB free) and point the `S3_*` variables at it.
+- **Resend** is free too, but only sends to addresses other than your own once you verify a domain, and domains cost money.
+
+The deploy setup itself isn't built yet. It's listed under "Later" in `plan.md`.
 
 ## License
 

@@ -27,7 +27,13 @@ The clickable prototype is listed in `design.md`.
 
 **Later (not MVP):** interactive map, real routing, native apps, push notifications, offline mode, expenses, packing lists.
 
-- **Deploy to Cloudflare:** the web app on Cloudflare Pages and photos on R2. Cloudflare can't run FastAPI + asyncpg directly, so the API and Postgres need a host: Cloudflare Containers, or Fly.io / Render / Railway with Neon or Supabase for Postgres. Magic-link email needs a sender such as Resend. Decide before deploying.
+- **Deploy, free plans only (no paid services):**
+  - Web app: Cloudflare Pages, on its free `*.pages.dev` domain.
+  - Same-origin API: a Cloudflare Pages Function on `/api/*` forwards to the API. That keeps the JWT cookie first-party, which browsers need now that they block third-party cookies.
+  - API: Render free web service. It sleeps after 15 min idle, and the first request then takes about 1 min.
+  - Postgres: Neon free plan (1 GB, scales to zero, no card). Not Render's free Postgres, which expires after 30 days.
+  - Photos: Cloudflare R2 free tier (10 GB, free egress). Cloudflare may ask for a payment method to enable R2. If that's not acceptable, use Supabase Storage (S3-compatible, 1 GB free) instead.
+  - Magic-link email: Gmail SMTP with an app password (free, no domain needed). Resend's free plan needs a domain you own. Decide in M2.
 
 ## Data model
 
