@@ -33,7 +33,8 @@ The clickable prototype is listed in `design.md`.
   - API: Render free web service. It sleeps after 15 min idle, and the first request then takes about 1 min.
   - Postgres: Neon free plan (1 GB, scales to zero, no card). Not Render's free Postgres, which expires after 30 days.
   - Photos: Cloudflare R2 free tier (10 GB, free egress). Cloudflare may ask for a payment method to enable R2. If that's not acceptable, use Supabase Storage (S3-compatible, 1 GB free) instead.
-  - Magic-link email: Gmail SMTP with an app password (free, no domain needed). Resend's free plan needs a domain you own. Decide in M2.
+  - Sign-in: a Google OAuth client ID from Google Cloud Console (free). Add the production origin to its authorized JavaScript origins.
+- **Change a trip's dates after it's created:** adding or removing days, and what happens to the stops on a removed day.
 
 ## Data model
 
@@ -50,7 +51,7 @@ Relationships:
 
 | Table | Fields | Notes |
 | --- | --- | --- |
-| `users` | `display_name`, `email`, `avatar_color`, `initial` | Sign-in by magic link |
+| `users` | `display_name`, `email`, `avatar_color`, `initial` | Sign in with Google. Users are matched by their verified Google email. |
 | `trips` | `owner_id`, `title`, `country`, `base_city`, `base_lat`, `base_lng`, `start_date`, `end_date`, `timezone`, `cover_photo_id?`, `invite_code` | `invite_code`: 10 random URL-safe characters |
 | `trip_members` | `trip_id`, `user_id`, `role` (`owner` \| `editor` \| `viewer`) | unique (`trip_id`, `user_id`) |
 | `days` | `trip_id`, `day_index`, `date`, `title?` | Created automatically from the date range. unique (`trip_id`, `day_index`) |
@@ -74,10 +75,14 @@ Relationships:
 
 | Method | Path | Purpose |
 | --- | --- | --- |
-| POST | `/auth/magic-link`, `/auth/verify` | Email sign-in. Returns a JWT in an httpOnly cookie. |
+| GET | `/auth/config` | The Google client ID, and whether dev sign-in is on |
+| POST | `/auth/google` | Sign in with Google. Body `{ "credential": "<Google ID token>" }`. Sets a JWT in an httpOnly cookie. |
+| POST | `/auth/dev-login` | Dev only (`APP_ENV=dev`): sign in by email without Google. 404 otherwise. |
+| POST | `/auth/logout` | Clear the cookie |
 | GET | `/me` | The current user |
 | GET, POST | `/trips` | List my trips; create a trip (creates its days) |
 | GET, PATCH, DELETE | `/trips/{trip_id}` | Read, edit or delete a trip. Only the owner can delete. |
+| GET | `/trips/join/{invite_code}` | Trip preview for the join page (title, dates, members). No sign-in needed. |
 | POST | `/trips/join/{invite_code}` | Join a trip as an editor |
 | GET | `/trips/{trip_id}/days` | All days, each with a weather summary (for the D1–Dn strip) |
 | GET, PATCH | `/days/{day_id}` | Day detail with stops, distance, gaps and weather; rename the day |
@@ -95,6 +100,7 @@ Relationships:
 
 Errors always use `{"error": {"code": "...", "message": "..."}}`. The codes are:
 
+- `unauthorized` (401: not signed in)
 - `not_member`
 - `read_only`
 - `not_found`
@@ -106,7 +112,8 @@ Errors always use `{"error": {"code": "...", "message": "..."}}`. The codes are:
 | Service | Use | Notes |
 | --- | --- | --- |
 | Open-Meteo `/v1/forecast` | Daily: `weather_code`, `temperature_2m_max`, `temperature_2m_min`, `precipitation_probability_max`, `sunset`. Hourly: `temperature_2m`. | Free, no key. Forecasts cover about 16 days. Days further out show "Forecast closer to the date". Cache by (lat, lng, date) for 3 h. |
-| Nominatim (OpenStreetMap) | Place search when adding a stop | 1 request/s at most. Send a real `User-Agent`. Call it from the backend only. |
+| Google Identity Services | The "Sign in with Google" button in the browser | Free. The browser gets an ID token; the API checks its signature against Google's public keys (`https://www.googleapis.com/oauth2/v3/certs`, cached), plus `aud`, `iss`, expiry and `email_verified`. |
+| Nominatim (OpenStreetMap) | Place search for the trip's base city and when adding a stop | 1 request/s at most. Send a real `User-Agent`. Call it from the backend only. |
 | Google Maps URLs | Open one stop, or the whole day as a route | `https://www.google.com/maps/search/?api=1&query=lat,lng` and `https://www.google.com/maps/dir/?api=1&travelmode=transit&origin=…&destination=…&waypoints=a%7Cb`. No key needed. |
 | S3-compatible storage | Photos | Uploads go straight from the browser through a presigned PUT. The client resizes to ≤ 2048 px on the long side (JPEG 0.85) first. |
 
@@ -152,7 +159,9 @@ plip/
 
 Routes:
 
+- `/signin`
 - `/trips`
+- `/trips/new`
 - `/trips/:tripId/days/:dayIndex` (the default tab)
 - `/trips/:tripId/diary`
 - `/join/:inviteCode`
@@ -178,16 +187,16 @@ Acceptance:
 
 Build:
 
-- Magic-link sign-in. In dev, print the link to the log.
-- The trip list and the create-trip form.
+- Sign in with Google (the Google Identity Services button). In dev, `/auth/dev-login` signs in without Google.
+- The trip list and the create-trip form. The base city comes from `/geo/search` (Nominatim), and the trip's timezone is worked out from its coordinates.
 - Automatic Day creation, the invite link and the join page.
 - `require_member` on every trip-scoped route.
 
 Acceptance:
 
-- [ ] A trip from 10–17 Dec gets exactly 8 days, with `day_index` 0–7.
-- [ ] A non-member calling any trip-scoped route gets 403 `not_member`.
-- [ ] A viewer making any write call gets 403 `read_only`.
+- [x] A trip from 10–17 Dec gets exactly 8 days, with `day_index` 0–7.
+- [x] A non-member calling any trip-scoped route gets 403 `not_member`.
+- [x] A viewer making any write call gets 403 `read_only`.
 
 ### M3 — Day plan
 

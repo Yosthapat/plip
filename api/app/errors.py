@@ -7,6 +7,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 
 
 class ErrorCode(StrEnum):
+    UNAUTHORIZED = "unauthorized"
     NOT_MEMBER = "not_member"
     READ_ONLY = "read_only"
     NOT_FOUND = "not_found"
@@ -15,6 +16,7 @@ class ErrorCode(StrEnum):
 
 
 _STATUS: dict[ErrorCode, int] = {
+    ErrorCode.UNAUTHORIZED: 401,
     ErrorCode.NOT_MEMBER: 403,
     ErrorCode.READ_ONLY: 403,
     ErrorCode.NOT_FOUND: 404,
@@ -50,7 +52,10 @@ async def _validation_handler(_: Request, exc: Exception) -> JSONResponse:
 
 async def _http_error_handler(_: Request, exc: Exception) -> JSONResponse:
     assert isinstance(exc, StarletteHTTPException)
-    code = ErrorCode.NOT_FOUND if exc.status_code == 404 else ErrorCode.VALIDATION
+    code = {
+        401: ErrorCode.UNAUTHORIZED,
+        404: ErrorCode.NOT_FOUND,
+    }.get(exc.status_code, ErrorCode.VALIDATION)
     return JSONResponse(status_code=exc.status_code, content=error_body(code, str(exc.detail)))
 
 

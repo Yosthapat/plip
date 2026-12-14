@@ -77,3 +77,47 @@ a {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* Form fields (pill inputs, design.md) */
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+}
+
+.field-label {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.field-input {
+  min-height: 50px;
+  width: 100%;
+  padding: 0 var(--s5);
+  border: var(--border);
+  border-radius: var(--radius-pill);
+  background: var(--surface);
+  font-size: 15px;
+  font-weight: 500;
+}
+
+.field-hint {
+  margin: 0 0 0 var(--s5);
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.error-text {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}

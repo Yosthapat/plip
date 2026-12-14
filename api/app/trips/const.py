@@ -7,3 +7,5 @@ class MemberRole(StrEnum):
     OWNER = "owner"
     EDITOR = "editor"
     VIEWER = "viewer"
+
+MAX_TRIP_DAYS = 60

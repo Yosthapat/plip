@@ -8,7 +8,7 @@ Plan a trip day by day, keep a shared photo diary with the people on it, and sha
 
 Mobile first (375–430 px), centered at 480 px on larger screens.
 
-> **Status:** M1 (scaffold) is done. See [`plan.md`](plan.md) for the milestones and what's next.
+> **Status:** M1 (scaffold) and M2 (sign-in and trips) are done. See [`plan.md`](plan.md) for the milestones and what's next.
 
 ## Docs
 
@@ -26,6 +26,7 @@ Mobile first (375–430 px), centered at 480 px on larger screens.
 | Backend | FastAPI, Python 3.12, SQLAlchemy 2 (async), Alembic, Pydantic v2 |
 | Database | PostgreSQL 16 |
 | Photos | S3-compatible storage: MinIO in dev, Cloudflare R2 in prod |
+| Sign-in | Sign in with Google (Google Identity Services) |
 | Hosting | Cloudflare (see [Deploy](#deploy)) |
 
 No Docker. Everything runs on your machine.
@@ -91,6 +92,26 @@ npm run dev
 
 Open http://localhost:5173. The Vite dev server proxies `/api` to the API, so the browser only talks to one origin.
 
+In dev the sign-in page has a **dev sign-in** form, so you don't need Google to try the app. Sign in as `you@example.com` or `ploy@example.com` to see the seeded Japan trip.
+
+### 5. Sign in with Google (optional in dev)
+
+1. Open [Google Cloud Console](https://console.cloud.google.com/) and create a project (free).
+2. **APIs & Services → OAuth consent screen:** choose *External*, fill in the app name and your email, and add yourself as a test user.
+3. **APIs & Services → Credentials → Create credentials → OAuth client ID:**
+   - Application type: **Web application**
+   - Authorized JavaScript origins: `http://localhost:5173`, plus your production URL later (for example `https://plip.pages.dev`)
+   - No redirect URI is needed.
+4. Copy the client ID into `.env`:
+
+   ```bash
+   GOOGLE_CLIENT_ID=1234567890-abc.apps.googleusercontent.com
+   ```
+
+5. Restart the API. The sign-in page now shows **Continue with Google**.
+
+The browser gets an ID token from Google and sends it to `POST /api/v1/auth/google`. The API checks it against Google's public keys and sets an httpOnly session cookie. No client secret is needed.
+
 ## Commands
 
 ### Backend (`api/`)
@@ -155,6 +176,10 @@ See [`.env.example`](.env.example) for the full list with comments.
 | Variable | Used by | Purpose |
 | --- | --- | --- |
 | `DATABASE_URL` | API | Postgres connection (`postgresql+asyncpg://...`) |
+| `SECRET_KEY` | API | Signs the session cookie. Must be random and 32+ characters outside dev; the API won't start otherwise. |
+| `GOOGLE_CLIENT_ID` | API | OAuth client ID for Sign in with Google. Empty: only dev sign-in works. |
+| `APP_ENV` | API | `dev` turns on dev sign-in and allows non-HTTPS cookies. Use `prod` when deployed. |
+| `NOMINATIM_USER_AGENT` | API | Identifies Plip to Nominatim (place search) |
 | `TEST_DATABASE_URL` | Tests | Database that the integration tests rebuild from the migrations |
 | `CORS_ORIGINS` | API | Allowed browser origins (JSON list) |
 | `S3_*` | API | Photo storage (from M5) |
@@ -178,14 +203,13 @@ browser ──> Cloudflare R2 (photos, presigned URLs)
 | API (FastAPI) | Render free web service | Sleeps after 15 min idle; the first request then takes about 1 min. 750 h/month. |
 | Postgres | Neon free plan | 1 GB per project, scales to zero, no card needed |
 | Photos | Cloudflare R2 | 10 GB storage, free egress. Cloudflare may ask for a payment method to enable R2. |
-| Magic-link email | Gmail SMTP with an app password | About 500/day, no domain needed |
+| Sign in with Google | Google Cloud OAuth client ID | Free, no limit that matters here |
 
 Notes:
 
 - **Why the proxy:** the API signs you in with an httpOnly cookie. If the web app (`pages.dev`) called the API (`onrender.com`) directly, the cookie would be third-party and browsers would drop it. The Pages Function serves `/api/*` from the web app's own origin.
 - **Don't use Render's free Postgres:** it expires after 30 days. Use Neon.
 - **No card for R2?** Use Supabase Storage instead (S3-compatible, 1 GB free) and point the `S3_*` variables at it.
-- **Resend** is free too, but only sends to addresses other than your own once you verify a domain, and domains cost money.
 
 The deploy setup itself isn't built yet. It's listed under "Later" in `plan.md`.
 

@@ -2,8 +2,11 @@ from fastapi import APIRouter, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 
+from app.auth.router import router as auth_router
 from app.config import get_settings
 from app.errors import register_error_handlers
+from app.geo.router import router as geo_router
+from app.trips.router import router as trips_router
 
 
 class HealthResponse(BaseModel):
@@ -12,6 +15,7 @@ class HealthResponse(BaseModel):
 
 def create_app() -> FastAPI:
     settings = get_settings()
+    settings.check_for_production()
     app = FastAPI(title="Plip API", version="0.1.0")
     app.add_middleware(
         CORSMiddleware,
@@ -28,6 +32,9 @@ def create_app() -> FastAPI:
     async def health() -> HealthResponse:
         return HealthResponse(status="ok")
 
+    api.include_router(auth_router)
+    api.include_router(trips_router)
+    api.include_router(geo_router)
     app.include_router(api)
     return app
 

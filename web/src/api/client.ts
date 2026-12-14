@@ -17,6 +17,10 @@ function isApiErrorBody(value: unknown): value is ApiErrorBody {
   return typeof value === 'object' && value !== null && 'error' in value
 }
 
+export function jsonBody(body: unknown): RequestInit {
+  return { body: JSON.stringify(body), headers: { 'Content-Type': 'application/json' } }
+}
+
 export async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   let response: Response
   try {
@@ -25,7 +29,8 @@ export async function request<T>(path: string, init: RequestInit = {}): Promise<
       ...init,
       headers: { Accept: 'application/json', ...init.headers },
     })
-  } catch {
+  } catch (error) {
+    if (error instanceof DOMException && error.name === 'AbortError') throw error
     throw new ApiError(0, 'network', 'Could not reach the server.')
   }
 

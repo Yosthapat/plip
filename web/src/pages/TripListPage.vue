@@ -1,36 +1,104 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
-import { getHealth } from '@/api/health'
+import { useRouter } from 'vue-router'
+import { ApiError } from '@/api/client'
+import { listTrips } from '@/api/trips'
+import MemberAvatars from '@/components/trip/MemberAvatars.vue'
 import LogoMark from '@/components/ui/LogoMark.vue'
+import PillButton from '@/components/ui/PillButton.vue'
+import { formatDateRange, pluralDays } from '@/composables/format'
+import { useAuthStore } from '@/stores/auth'
+import { useToastStore } from '@/stores/toast'
+import type { Trip } from '@/types/trip'
 
-// M1 placeholder: the trip list and create-trip form arrive in M2.
-const apiStatus = ref<'checking' | 'ok' | 'down'>('checking')
+const auth = useAuthStore()
+const toast = useToastStore()
+const router = useRouter()
+
+const trips = ref<Trip[] | null>(null)
+const error = ref<string | null>(null)
+const menuOpen = ref(false)
 
 onMounted(async () => {
   try {
-    const health = await getHealth()
-    apiStatus.value = health.status === 'ok' ? 'ok' : 'down'
-  } catch {
-    apiStatus.value = 'down'
+    trips.value = await listTrips()
+  } catch (e) {
+    error.value = e instanceof ApiError ? e.message : "Couldn't load your trips."
   }
 })
+
+function inviteUrl(trip: Trip): string {
+  return `${window.location.origin}/join/${trip.invite_code}`
+}
+
+async function copyInvite(trip: Trip): Promise<void> {
+  try {
+    await navigator.clipboard.writeText(inviteUrl(trip))
+    toast.show('Invite link copied')
+  } catch {
+    toast.show("Couldn't copy. Long-press the link to copy it.")
+  }
+}
+
+async function signOut(): Promise<void> {
+  menuOpen.value = false
+  await auth.signOut()
+  await router.replace('/signin')
+}
 </script>
 
 <template>
   <main class="page">
     <header class="header">
       <LogoMark />
+      <div v-if="auth.user" class="account">
+        <button
+          type="button"
+          class="me"
+          :aria-label="`Account: ${auth.user.display_name}`"
+          :aria-expanded="menuOpen"
+          aria-controls="account-menu"
+          @click="menuOpen = !menuOpen"
+        >
+          <span class="me-avatar" :style="{ background: auth.user.avatar_color }" aria-hidden="true">
+            {{ auth.user.initial }}
+          </span>
+        </button>
+        <div v-if="menuOpen" id="account-menu" class="menu">
+          <p class="menu-email">{{ auth.user.email }}</p>
+          <PillButton block @click="signOut">Sign out</PillButton>
+        </div>
+      </div>
     </header>
 
-    <p class="eyebrow">Plan · Diary · Share</p>
-    <h1>Your trips</h1>
+    <div class="title">
+      <p v-if="trips" class="eyebrow">{{ trips.length }} {{ trips.length === 1 ? 'trip' : 'trips' }}</p>
+      <h1>Your trips</h1>
+    </div>
 
-    <p class="status" role="status">
-      <span class="dot" :class="apiStatus" aria-hidden="true" />
-      <template v-if="apiStatus === 'checking'">Checking the server…</template>
-      <template v-else-if="apiStatus === 'ok'">Server is up.</template>
-      <template v-else>Can't reach the server right now.</template>
-    </p>
+    <p v-if="error" class="error-text" role="alert">{{ error }}</p>
+    <p v-else-if="!trips" class="muted" role="status">Loading trips…</p>
+    <p v-else-if="trips.length === 0" class="muted">No trips yet. Start one, then send the invite link to the people going.</p>
+
+    <ul v-if="trips && trips.length" class="trips">
+      <li v-for="trip in trips" :key="trip.id">
+        <article class="card" :aria-labelledby="`trip-${trip.id}`">
+          <div class="card-top">
+            <div class="card-text">
+              <p class="eyebrow">{{ trip.country }} · {{ trip.base_city }}</p>
+              <h2 :id="`trip-${trip.id}`">{{ trip.title }}</h2>
+              <p class="muted">{{ formatDateRange(trip.start_date, trip.end_date) }} · {{ pluralDays(trip.day_count) }}</p>
+            </div>
+            <MemberAvatars :members="trip.members" ring="surface" />
+          </div>
+          <PillButton v-if="trip.my_role !== 'viewer'" icon="share" block @click="copyInvite(trip)">
+            Copy invite link
+          </PillButton>
+        </article>
+      </li>
+    </ul>
+
+    <PillButton to="/trips/new" variant="primary" size="lg" icon="plus" block>New trip</PillButton>
   </main>
 </template>
 
@@ -49,28 +117,105 @@ onMounted(async () => {
   min-height: 44px;
 }
 
-.status {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--s2);
+.account {
+  position: relative;
+}
+
+.me {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+
+.me-avatar {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: var(--border);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.menu {
+  position: absolute;
+  right: 0;
+  top: 52px;
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  gap: var(--s3);
+  width: 240px;
+  padding: var(--s4);
+  border: var(--border);
+  border-radius: 20px;
+  background: var(--surface);
+}
+
+.menu-email {
+  margin: 0;
+  font-size: 13px;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+.title {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.muted {
   margin: 0;
   font-size: 13px;
   color: var(--muted);
 }
 
-.dot {
-  width: 10px;
-  height: 10px;
-  border-radius: 50%;
-  border: var(--border-thin);
+.trips {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 18px;
+  border: var(--border);
+  border-radius: var(--radius-card);
   background: var(--surface);
 }
 
-.dot.ok {
-  background: var(--save);
+.card-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--s3);
 }
 
-.dot.down {
-  background: var(--cat-transport);
+.card-text {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s1);
+  min-width: 0;
+}
+
+.card-text .eyebrow,
+.card-text p {
+  margin: 0;
+}
+
+h2 {
+  font-size: 30px;
+  overflow-wrap: anywhere;
 }
 </style>

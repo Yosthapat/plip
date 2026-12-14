@@ -9,6 +9,7 @@ pytestmark = pytest.mark.u
 
 def test_error_codes_match_plan() -> None:
     assert {c.value for c in ErrorCode} == {
+        "unauthorized",
         "not_member",
         "read_only",
         "not_found",

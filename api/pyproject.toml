@@ -12,6 +12,8 @@ dependencies = [
     "pydantic>=2.9",
     "pydantic-settings>=2.6",
     "httpx>=0.28",
+    "pyjwt[crypto]>=2.10",
+    "timezonefinder>=6.5",
 ]
 
 [dependency-groups]
