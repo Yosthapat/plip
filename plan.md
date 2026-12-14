@@ -27,6 +27,8 @@ The clickable prototype is listed in `design.md`.
 
 **Later (not MVP):** interactive map, real routing, native apps, push notifications, offline mode, expenses, packing lists.
 
+- **Deploy to Cloudflare:** the web app on Cloudflare Pages and photos on R2. Cloudflare can't run FastAPI + asyncpg directly, so the API and Postgres need a host: Cloudflare Containers, or Fly.io / Render / Railway with Neon or Supabase for Postgres. Magic-link email needs a sender such as Resend. Decide before deploying.
+
 ## Data model
 
 Every table has `id` (UUID), `created_at` and `updated_at`.
@@ -115,8 +117,8 @@ Open-Meteo's WMO `weather_code` maps to four icons, defined in `weather/const.py
 
 ```text
 plip/
-  docker-compose.yml
-  .env.example
+  .env.example        one .env at the root, read by api/ and web/
+  README.md
   CLAUDE.md  plan.md  design.md
   api/
     pyproject.toml
@@ -155,7 +157,7 @@ Routes:
 
 Build:
 
-- The monorepo, with docker-compose running Postgres, MinIO, the API and the web app.
+- The monorepo, run locally without Docker: Postgres 16, the API (`pdm run dev`) and the web app (`npm run dev`, proxying `/api` to the API).
 - PDM and npm scripts as listed in `CLAUDE.md`.
 - The first Alembic migration, covering every table.
 - `tokens.css`, the `Icon` component and `/health`.
@@ -163,8 +165,8 @@ Build:
 
 Acceptance:
 
-- [ ] `docker compose up` serves the web app and `GET /api/v1/health` returns 200.
-- [ ] `pdm run seed` creates the Japan sample trip with 8 days.
+- [x] `pdm run dev` and `npm run dev` serve the web app, and `GET /api/v1/health` returns 200 (directly and through the Vite proxy).
+- [x] `pdm run seed` creates the Japan sample trip with 8 days.
 
 ### M2 — Auth and trips
 

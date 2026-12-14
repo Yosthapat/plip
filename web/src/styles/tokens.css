@@ -1,0 +1,39 @@
+:root {
+  /* color */
+  --bg: #F8F6F1;          /* page background */
+  --surface: #FFFFFF;     /* cards, inactive chips */
+  --ink: #141414;         /* text, borders, active controls */
+  --muted: #5F5F5F;       /* secondary text: 5.5:1 on --bg */
+  --line: #E4E0D6;        /* row dividers, nav top border */
+  --plan: #FFD562;        /* Plan, logo, pins, "mine" reactions */
+  --remember: #D6E6F5;    /* weather card, selected day, Diary nav */
+  --share: #E9E0F7;       /* Share */
+  --save: #DCE8D5;
+  --night: #2B2F45;       /* photo tiles shot after dark */
+  --share-backdrop: #1E1E1E;
+
+  /* category tints (stop thumbnails, photo tiles) */
+  --cat-sight: #D6E6F5;
+  --cat-food: #FFE6B0;
+  --cat-view: #DCE8D5;
+  --cat-stay: #E9E0F7;
+  --cat-transport: #F1E3D3;
+
+  /* avatars */
+  --avatar-1: #E9E0F7;
+  --avatar-2: #FFE1DC;
+
+  /* type */
+  --font-display: 'Instrument Serif', Georgia, serif;
+  --font-ui: Inter, system-ui, sans-serif;
+
+  /* shape */
+  --radius-pill: 999px;
+  --radius-card: 22px;
+  --radius-tile: 14px;
+  --border: 2px solid var(--ink);
+  --border-thin: 1.5px solid var(--ink);
+
+  /* spacing: 4 px scale */
+  --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 20px; --s6: 24px; --s8: 32px;
+}
