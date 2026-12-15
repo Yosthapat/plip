@@ -27,6 +27,17 @@ The clickable prototype is listed in `design.md`.
 
 **Later (not MVP):** interactive map, real routing, native apps, push notifications, offline mode, expenses, packing lists.
 
+- **Weather at each stop's own place:** M4 uses the trip's base city for the whole day, so a day trip far from it (Hakone from Tokyo) shows the city's weather.
+
+- **Deploy, free plans only (no paid services):**
+  - Web app: Cloudflare Pages, on its free `*.pages.dev` domain.
+  - Same-origin API: a Cloudflare Pages Function on `/api/*` forwards to the API. That keeps the JWT cookie first-party, which browsers need now that they block third-party cookies.
+  - API: Render free web service. It sleeps after 15 min idle, and the first request then takes about 1 min.
+  - Postgres: Neon free plan (1 GB, scales to zero, no card). Not Render's free Postgres, which expires after 30 days.
+  - Photos: Cloudflare R2 free tier (10 GB, free egress). Cloudflare may ask for a payment method to enable R2. If that's not acceptable, use Supabase Storage (S3-compatible, 1 GB free) instead.
+  - Sign-in: a Google OAuth client ID from Google Cloud Console (free). Add the production origin to its authorized JavaScript origins.
+- **Change a trip's dates after it's created:** adding or removing days, and what happens to the stops on a removed day.
+
 ## Data model
 
 Every table has `id` (UUID), `created_at` and `updated_at`.
@@ -42,7 +53,7 @@ Relationships:
 
 | Table | Fields | Notes |
 | --- | --- | --- |
-| `users` | `display_name`, `email`, `avatar_color`, `initial` | Sign-in by magic link |
+| `users` | `display_name`, `email`, `avatar_color`, `initial` | Sign in with Google. Users are matched by their verified Google email. |
 | `trips` | `owner_id`, `title`, `country`, `base_city`, `base_lat`, `base_lng`, `start_date`, `end_date`, `timezone`, `cover_photo_id?`, `invite_code` | `invite_code`: 10 random URL-safe characters |
 | `trip_members` | `trip_id`, `user_id`, `role` (`owner` \| `editor` \| `viewer`) | unique (`trip_id`, `user_id`) |
 | `days` | `trip_id`, `day_index`, `date`, `title?` | Created automatically from the date range. unique (`trip_id`, `day_index`) |
@@ -60,22 +71,31 @@ Relationships:
   - Under 1.5 km: walking at 4.5 km/h, labelled `≈ 12 min walk`.
   - Otherwise: riding at 45 km/h, labelled `≈ 2 h 6 min ride`.
   - The minimum is 3 min.
+- **Reordering (drag changes the time):** the list is always sorted by time, so dropping a stop between two others gives it a time between theirs:
+  - halfway between its new neighbours, rounded to 5 min (10:00 and 13:00 → 11:30);
+  - dropped first: 1 h before the next stop (not before 00:00); dropped last: 1 h after the previous one (not after 23:55);
+  - if it already fits where it was dropped, it keeps its time. Stops with the same time keep the dragged order (`position`).
+  - The toast says the new time: "Moved to 11:30".
 - **Stop temperature:** the hourly temperature from Open-Meteo at the stop's time. With no hourly data, interpolate: `lo + (hi − lo) × max(0, 1 − |hour − 14| / 8)`.
 
 ## API (`/api/v1`)
 
 | Method | Path | Purpose |
 | --- | --- | --- |
-| POST | `/auth/magic-link`, `/auth/verify` | Email sign-in. Returns a JWT in an httpOnly cookie. |
+| GET | `/auth/config` | The Google client ID, and whether dev sign-in is on |
+| POST | `/auth/google` | Sign in with Google. Body `{ "credential": "<Google ID token>" }`. Sets a JWT in an httpOnly cookie. |
+| POST | `/auth/dev-login` | Dev only (`APP_ENV=dev`): sign in by email without Google. 404 otherwise. |
+| POST | `/auth/logout` | Clear the cookie |
 | GET | `/me` | The current user |
 | GET, POST | `/trips` | List my trips; create a trip (creates its days) |
 | GET, PATCH, DELETE | `/trips/{trip_id}` | Read, edit or delete a trip. Only the owner can delete. |
+| GET | `/trips/join/{invite_code}` | Trip preview for the join page (title, dates, members). No sign-in needed. |
 | POST | `/trips/join/{invite_code}` | Join a trip as an editor |
 | GET | `/trips/{trip_id}/days` | All days, each with a weather summary (for the D1–Dn strip) |
 | GET, PATCH | `/days/{day_id}` | Day detail with stops, distance, gaps and weather; rename the day |
 | POST | `/days/{day_id}/stops` | Add a stop |
 | PATCH, DELETE | `/stops/{stop_id}` | Edit or delete a stop |
-| PUT | `/days/{day_id}/stops/order` | Reorder the day's stops; body `{ "stop_ids": [...] }` |
+| PUT | `/days/{day_id}/stops/order` | Reorder the day's stops; body `{ "stop_ids": [...], "moved_stop_id": "…" }`. Stops stay sorted by time, so a stop dropped out of time order gets a new time (see "Reordering" below). Returns the day and the stops whose time changed. |
 | POST | `/stops/{stop_id}/photos/upload-url` | Get a presigned PUT URL |
 | POST | `/stops/{stop_id}/photos` | Confirm an upload and save its metadata |
 | PATCH, DELETE | `/photos/{photo_id}` | Edit the caption or pin; delete a photo |
@@ -83,10 +103,11 @@ Relationships:
 | PUT, DELETE | `/reactions` | Set or clear my reaction. Body `{target_type, target_id, emoji}` |
 | GET, POST | `/days/{day_id}/feelings` | List or write feelings for a day |
 | GET, PUT | `/days/{day_id}/share-card` | Read or save the share-card settings |
-| GET | `/geo/search?q=` | Place search, proxied to Nominatim |
+| GET | `/geo/search?q=&near_lat=&near_lng=` | Place search, proxied to Nominatim. `near_*` (the trip's base city) puts nearby results first. |
 
 Errors always use `{"error": {"code": "...", "message": "..."}}`. The codes are:
 
+- `unauthorized` (401: not signed in)
 - `not_member`
 - `read_only`
 - `not_found`
@@ -98,7 +119,8 @@ Errors always use `{"error": {"code": "...", "message": "..."}}`. The codes are:
 | Service | Use | Notes |
 | --- | --- | --- |
 | Open-Meteo `/v1/forecast` | Daily: `weather_code`, `temperature_2m_max`, `temperature_2m_min`, `precipitation_probability_max`, `sunset`. Hourly: `temperature_2m`. | Free, no key. Forecasts cover about 16 days. Days further out show "Forecast closer to the date". Cache by (lat, lng, date) for 3 h. |
-| Nominatim (OpenStreetMap) | Place search when adding a stop | 1 request/s at most. Send a real `User-Agent`. Call it from the backend only. |
+| Google Identity Services | The "Sign in with Google" button in the browser | Free. The browser gets an ID token; the API checks its signature against Google's public keys (`https://www.googleapis.com/oauth2/v3/certs`, cached), plus `aud`, `iss`, expiry and `email_verified`. |
+| Nominatim (OpenStreetMap) | Place search for the trip's base city and when adding a stop | 1 request/s at most. Send a real `User-Agent`. Call it from the backend only. |
 | Google Maps URLs | Open one stop, or the whole day as a route | `https://www.google.com/maps/search/?api=1&query=lat,lng` and `https://www.google.com/maps/dir/?api=1&travelmode=transit&origin=…&destination=…&waypoints=a%7Cb`. No key needed. |
 | S3-compatible storage | Photos | Uploads go straight from the browser through a presigned PUT. The client resizes to ≤ 2048 px on the long side (JPEG 0.85) first. |
 
@@ -115,8 +137,8 @@ Open-Meteo's WMO `weather_code` maps to four icons, defined in `weather/const.py
 
 ```text
 plip/
-  docker-compose.yml
-  .env.example
+  .env.example        one .env at the root, read by api/ and web/
+  README.md
   CLAUDE.md  plan.md  design.md
   api/
     pyproject.toml
@@ -144,7 +166,9 @@ plip/
 
 Routes:
 
+- `/signin`
 - `/trips`
+- `/trips/new`
 - `/trips/:tripId/days/:dayIndex` (the default tab)
 - `/trips/:tripId/diary`
 - `/join/:inviteCode`
@@ -155,7 +179,7 @@ Routes:
 
 Build:
 
-- The monorepo, with docker-compose running Postgres, MinIO, the API and the web app.
+- The monorepo, run locally without Docker: Postgres 16, the API (`pdm run dev`) and the web app (`npm run dev`, proxying `/api` to the API).
 - PDM and npm scripts as listed in `CLAUDE.md`.
 - The first Alembic migration, covering every table.
 - `tokens.css`, the `Icon` component and `/health`.
@@ -163,23 +187,23 @@ Build:
 
 Acceptance:
 
-- [ ] `docker compose up` serves the web app and `GET /api/v1/health` returns 200.
-- [ ] `pdm run seed` creates the Japan sample trip with 8 days.
+- [x] `pdm run dev` and `npm run dev` serve the web app, and `GET /api/v1/health` returns 200 (directly and through the Vite proxy).
+- [x] `pdm run seed` creates the Japan sample trip with 8 days.
 
 ### M2 — Auth and trips
 
 Build:
 
-- Magic-link sign-in. In dev, print the link to the log.
-- The trip list and the create-trip form.
+- Sign in with Google (the Google Identity Services button). In dev, `/auth/dev-login` signs in without Google.
+- The trip list and the create-trip form. The base city comes from `/geo/search` (Nominatim), and the trip's timezone is worked out from its coordinates.
 - Automatic Day creation, the invite link and the join page.
 - `require_member` on every trip-scoped route.
 
 Acceptance:
 
-- [ ] A trip from 10–17 Dec gets exactly 8 days, with `day_index` 0–7.
-- [ ] A non-member calling any trip-scoped route gets 403 `not_member`.
-- [ ] A viewer making any write call gets 403 `read_only`.
+- [x] A trip from 10–17 Dec gets exactly 8 days, with `day_index` 0–7.
+- [x] A non-member calling any trip-scoped route gets 403 `not_member`.
+- [x] A viewer making any write call gets 403 `read_only`.
 
 ### M3 — Day plan
 
@@ -187,17 +211,17 @@ Build:
 
 - The DayStrip, the day header (with an editable title) and the stop list.
 - `AddStopSheet`: place search through Nominatim, time and category.
-- Edit and delete stops; drag to reorder.
+- Edit and delete stops; drag to reorder. Dragging changes the stop's time (see "Reordering").
 - TravelGap labels and the day distance.
-- Reactions on stops.
+- Reactions on stops (a smile; viewers see the count but can't react).
 - Google Maps links for one stop and for the whole day.
 
 Acceptance:
 
-- [ ] Stops always show sorted by time, and the order survives a reload.
-- [ ] Unit test: the haversine distance from Tokyo Tower (35.6586, 139.7454) to Oshino Hakkai (35.4606, 138.8330) is between 80 and 90 km.
-- [ ] Unit test: a 0.8 km gap shows as a walk, and an 85 km gap shows as `≈ 1 h 53 min ride`.
-- [ ] Tapping a reaction again removes it. Each user has one reaction per stop.
+- [x] Stops always show sorted by time, and the order survives a reload.
+- [x] Unit test: the haversine distance from Tokyo Tower (35.6586, 139.7454) to Oshino Hakkai (35.4606, 138.8330) is between 80 and 90 km.
+- [x] Unit test: a 0.8 km gap shows as a walk, and an 85 km gap shows as `≈ 1 h 53 min ride`.
+- [x] Tapping a reaction again removes it. Each user has one reaction per stop.
 
 ### M4 — Weather
 
@@ -207,12 +231,14 @@ Build:
 - The WeatherCard: high/low, sunset and chance of rain.
 - A temperature on each stop.
 - A 3-hour cache.
+- Weather is for the trip's base city (the card reads "Clear · Tokyo"). One Open-Meteo call covers every uncached date of the trip, in the trip's time zone.
+- After a failed call, the API waits 5 min before asking Open-Meteo again, so pages stay fast while it's down. Days more than 92 days back show the same quiet fallback.
 
 Acceptance:
 
-- [ ] A day more than 16 days ahead shows "Forecast closer to the date", without an error.
-- [ ] A second request inside 3 h doesn't call Open-Meteo. The integration test checks this with `respx` call counts.
-- [ ] If Open-Meteo is down, the plan still loads and the weather card shows a quiet fallback.
+- [x] A day more than 16 days ahead shows "Forecast closer to the date", without an error.
+- [x] A second request inside 3 h doesn't call Open-Meteo. The integration test checks this with `respx` call counts.
+- [x] If Open-Meteo is down, the plan still loads and the weather card shows a quiet fallback.
 
 ### M5 — Photos and diary
 

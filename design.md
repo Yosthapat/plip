@@ -88,7 +88,7 @@ Fonts come from Google Fonts: `Instrument Serif` (regular and italic) and `Inter
 | `Segmented` | A 2-option pill with `--border`, 3 px padding and a 3 px gap. The active option has an `--ink` background and `--bg` text; the inactive one is transparent. Used for Scrapbook/Feelings and Whole day/One place. |
 | `Chip` | Min height 44, 14–16 px horizontal padding, `--border-thin` or `--border`. Selected: `--ink` bg. Unselected: `--surface`. In "excluded" state: struck through, `--muted` text. |
 | `DayStrip` cell | 54 × 86, `--border`, radius 16, scrolls horizontally with the scrollbar hidden. Shows `D3`, `12 Dec`, an 18 px weather icon and the high temperature. Selected: `--remember` bg. The selected cell scrolls into view. |
-| `WeatherCard` | `--remember` bg, `--radius-card`, 18 px padding. Left: a 40 px icon, the temperature (46 px display) and "Clear · Tokyo". Right, aligned right at 13 px: "H 11° · L 3°", "Sunset 16:31", "Rain 10%". |
+| `WeatherCard` | `--remember` bg, `--radius-card`, 18 px padding. Left: a 40 px icon, the temperature (46 px display) and "Clear · Tokyo". Right, aligned right at 13 px: "H 11° · L 3°", "Sunset 16:31", "Rain 10%". Without a forecast it shows one quiet line with the calendar icon: "Forecast closer to the date", or "Weather isn't available for this day". The DayStrip cell then shows "–" instead of the icon and temperature. |
 | `StopRow` | Grid `46px 52px 1fr auto 44px`, 8 px gap, 1 px `--line` bottom border. Columns: time (13/600) · 52 px tinted thumbnail (radius 14) with a 26 px category icon · name (15/600, one line, ellipsis) over "Sight · 7°" · reaction button · ↗ maps link. |
 | Reaction button | 44 × 44 minimum, `--border-thin`, pill. A smile icon plus a count, hidden when 0. Reacted by me: `--plan` bg. |
 | `TravelGap` | Between rows, indented 58 px. A 14 px bus icon and "≈ 2 h 6 min ride", 12 px `--muted`. |
@@ -125,6 +125,7 @@ Inline SVG with `viewBox="0 0 24 24"`, `fill="none"`, `stroke="currentColor"`, r
 | book | `M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3zM5 17a3 3 0 0 1 3-3h11` |
 | share | `M12 15V3M7 8l5-5 5 5M5 13v7h14v-7` |
 | download | `M12 3v12M7 10l5 5 5-5M5 21h14` |
+| pencil | `M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4` |
 
 ## Screens
 
@@ -152,7 +153,11 @@ Interactions:
   - Category chips: Sight, Food, View, Stay, Transport
   - "Add to Day N" button, disabled until a place is chosen
 - After adding, the list re-sorts by time and the toast says "Added to Day N".
-- Long-press a row, or use its drag handle, to reorder (M3).
+- Long-press a row, or drag its time (the drag handle), to reorder (M3). The time also works as a keyboard handle: ↑/↓ move the stop one place.
+  - The list stays sorted by time, so the dropped stop gets a time between its new neighbours, and the toast says "Moved to 11:30" (rules in `plan.md`, "Reordering").
+  - While a row is lifted it gets a `--surface` background and a 2 px `--ink` outline (no shadow), and the travel gaps hide until the new order is saved.
+- Tapping a row opens the same sheet to edit the stop, with "Remove stop" (tap twice to confirm).
+- Viewers see the list without Add, rename, drag or reaction buttons.
 
 ### Diary (`/trips/:tripId/diary`)
 

@@ -1,0 +1,23 @@
+# env
+.env
+.env.*
+!.env.example
+
+# python
+__pycache__/
+*.py[cod]
+.venv/
+.pdm-python
+.pdm-build/
+.mypy_cache/
+.pytest_cache/
+
+# node
+node_modules/
+dist/
+*.local
+
+# editors / os
+.DS_Store
+.idea/
+.vscode/

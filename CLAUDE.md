@@ -22,7 +22,8 @@ If the code and these docs disagree, the docs win. If the docs are unclear, ask 
   2. Make one commit, `feat(M<n>): <summary>`.
   3. Stop and report what you built and anything you deferred.
 - Keep each change scoped to its milestone. Don't refactor unrelated code.
-- Never commit secrets. `.env` is git-ignored; keep `.env.example` up to date.
+- Never commit secrets. `.env` (one file at the repo root, read by both `api/` and `web/`) is git-ignored; keep `.env.example` up to date.
+- Don't use Docker. Everything runs locally.
 
 ## Stack
 
@@ -33,14 +34,12 @@ If the code and these docs disagree, the docs win. If the docs are unclear, ask 
 | Database | PostgreSQL 16 |
 | Storage | S3-compatible: MinIO in dev, Cloudflare R2 in prod |
 | Packages | PDM (backend), npm (frontend) |
-| Dev env | docker-compose (`postgres`, `minio`, `api`, `web`) |
+| Dev env | Local, no Docker: Postgres 16 installed natively, `pdm run dev` and `npm run dev`. See `README.md`. |
+| Hosting | Free plans only: Cloudflare Pages + R2, Render (API), Neon (Postgres). See "Later" in `plan.md`. |
 
 ## Commands
 
 ```bash
-# everything
-docker compose up
-
 # backend (api/)
 pdm install
 pdm run dev              # uvicorn app.main:app --reload
@@ -48,6 +47,7 @@ pdm run test -m u        # unit tests
 pdm run test -m ii       # integration tests (needs postgres)
 pdm run mypy
 pdm run alembic upgrade head
+pdm run seed             # load the Japan sample trip
 
 # frontend (web/)
 npm install
