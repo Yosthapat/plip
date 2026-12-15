@@ -18,6 +18,7 @@ class StopOut(BaseModel):
     note: str | None
     reaction_count: int
     my_reaction: str | None
+    temperature: int | None = Field(description="°C at the stop's time; null without a forecast")
 
 
 class GapOut(BaseModel):

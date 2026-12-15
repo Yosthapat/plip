@@ -7,6 +7,7 @@ import { getTrip } from '@/api/trips'
 import AddStopSheet from '@/components/day/AddStopSheet.vue'
 import DayStrip from '@/components/day/DayStrip.vue'
 import StopList from '@/components/day/StopList.vue'
+import WeatherCard from '@/components/day/WeatherCard.vue'
 import MemberAvatars from '@/components/trip/MemberAvatars.vue'
 import Icon from '@/components/ui/Icon.vue'
 import LogoMark from '@/components/ui/LogoMark.vue'
@@ -239,6 +240,8 @@ async function onReact(stop: Stop): Promise<void> {
       </div>
 
       <DayStrip :trip-id="tripId" :days="days" :current="dayIndex" />
+
+      <WeatherCard :weather="day?.weather ?? summary.weather" />
 
       <section class="plan" aria-labelledby="day-plan-heading">
         <div class="plan-head">

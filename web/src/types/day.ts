@@ -1,4 +1,6 @@
 /** Mirrors app/days/handler.py, app/stops/handler.py and app/reactions/handler.py. */
+import type { Weather } from './weather'
+
 export type StopCategory = 'sight' | 'food' | 'view' | 'stay' | 'transport'
 export type TravelMode = 'walk' | 'ride'
 export type ReactionEmoji = 'smile' | 'heart'
@@ -27,6 +29,8 @@ export interface Stop {
   note: string | null
   reaction_count: number
   my_reaction: ReactionEmoji | null
+  /** °C at the stop's time; null without a forecast */
+  temperature: number | null
 }
 
 export interface Gap {
@@ -42,6 +46,7 @@ export interface DaySummary {
   date: string
   title: string | null
   stop_count: number
+  weather: Weather
 }
 
 export interface DayDetail {
@@ -57,6 +62,7 @@ export interface DayDetail {
   gaps: Gap[]
   distance_km: number
   distance_label: string
+  weather: Weather
 }
 
 export interface StopInput {

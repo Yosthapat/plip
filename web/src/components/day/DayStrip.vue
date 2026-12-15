@@ -1,7 +1,14 @@
 <script setup lang="ts">
 import { nextTick, onMounted, ref, watch } from 'vue'
+import Icon from '@/components/ui/Icon.vue'
 import { formatDayDate, formatDayMonth, pluralStops } from '@/composables/format'
 import type { DaySummary } from '@/types/day'
+
+function cellLabel(d: DaySummary): string {
+  const w = d.weather
+  const weather = w.status === 'ok' ? `, ${w.label}, high ${w.high}°` : ''
+  return `Day ${d.day_index + 1}, ${formatDayDate(d.date)}${weather}, ${pluralStops(d.stop_count)}`
+}
 
 const props = defineProps<{ tripId: string; days: DaySummary[]; current: number }>()
 
@@ -31,10 +38,15 @@ watch(
           :to="`/trips/${tripId}/days/${d.day_index}`"
           class="cell"
           :aria-current="d.day_index === current ? 'page' : undefined"
-          :aria-label="`Day ${d.day_index + 1}, ${formatDayDate(d.date)}, ${pluralStops(d.stop_count)}`"
+          :aria-label="cellLabel(d)"
         >
           <span class="label">D{{ d.day_index + 1 }}</span>
           <span class="date">{{ formatDayMonth(d.date) }}</span>
+          <template v-if="d.weather.status === 'ok' && d.weather.icon">
+            <Icon :name="d.weather.icon" :size="18" :stroke-width="1.8" />
+            <span class="temp">{{ d.weather.high }}°</span>
+          </template>
+          <span v-else class="temp none" aria-hidden="true">–</span>
         </RouterLink>
       </li>
     </ol>
@@ -87,6 +99,15 @@ ol {
 
 .date {
   font-size: 10px;
+  color: var(--muted);
+}
+
+.temp {
+  font-size: 12px;
+}
+
+.none {
+  margin-top: 6px;
   color: var(--muted);
 }
 </style>

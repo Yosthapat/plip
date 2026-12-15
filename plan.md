@@ -27,6 +27,8 @@ The clickable prototype is listed in `design.md`.
 
 **Later (not MVP):** interactive map, real routing, native apps, push notifications, offline mode, expenses, packing lists.
 
+- **Weather at each stop's own place:** M4 uses the trip's base city for the whole day, so a day trip far from it (Hakone from Tokyo) shows the city's weather.
+
 - **Deploy, free plans only (no paid services):**
   - Web app: Cloudflare Pages, on its free `*.pages.dev` domain.
   - Same-origin API: a Cloudflare Pages Function on `/api/*` forwards to the API. That keeps the JWT cookie first-party, which browsers need now that they block third-party cookies.
@@ -229,12 +231,14 @@ Build:
 - The WeatherCard: high/low, sunset and chance of rain.
 - A temperature on each stop.
 - A 3-hour cache.
+- Weather is for the trip's base city (the card reads "Clear · Tokyo"). One Open-Meteo call covers every uncached date of the trip, in the trip's time zone.
+- After a failed call, the API waits 5 min before asking Open-Meteo again, so pages stay fast while it's down. Days more than 92 days back show the same quiet fallback.
 
 Acceptance:
 
-- [ ] A day more than 16 days ahead shows "Forecast closer to the date", without an error.
-- [ ] A second request inside 3 h doesn't call Open-Meteo. The integration test checks this with `respx` call counts.
-- [ ] If Open-Meteo is down, the plan still loads and the weather card shows a quiet fallback.
+- [x] A day more than 16 days ahead shows "Forecast closer to the date", without an error.
+- [x] A second request inside 3 h doesn't call Open-Meteo. The integration test checks this with `respx` call counts.
+- [x] If Open-Meteo is down, the plan still loads and the weather card shows a quiet fallback.
 
 ### M5 — Photos and diary
 

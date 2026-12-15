@@ -6,25 +6,35 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.days.handler import DayDetailOut, DaySummaryOut, DayUpdate
 from app.deps import Membership
 from app.geo.distance import distance_label, haversine_km, route_km, travel_gap
-from app.models import Day, Reaction, Stop
+from app.models import Day, Reaction, Stop, Trip
 from app.reactions.const import ReactionTarget
 from app.stops.handler import GapOut, StopOut
 from app.stops.service import format_hhmm, stops_for_day
+from app.weather.service import DayWeather, stop_temperature, weather_for_dates, weather_out
 
 
-async def list_days(session: AsyncSession, trip_id: uuid.UUID) -> list[DaySummaryOut]:
+async def list_days(session: AsyncSession, trip: Trip) -> list[DaySummaryOut]:
     counts = (
         select(Stop.day_id, func.count(Stop.id).label("n")).group_by(Stop.day_id).subquery()
     )
     rows = await session.execute(
         select(Day, func.coalesce(counts.c.n, 0))
         .outerjoin(counts, counts.c.day_id == Day.id)
-        .where(Day.trip_id == trip_id)
+        .where(Day.trip_id == trip.id)
         .order_by(Day.day_index)
     )
+    days = [(day, int(n)) for day, n in rows]
+    weather = await weather_for_dates(trip.base_lat, trip.base_lng, trip.timezone, [d.date for d, _ in days])
     return [
-        DaySummaryOut(id=day.id, day_index=day.day_index, date=day.date, title=day.title, stop_count=int(n))
-        for day, n in rows
+        DaySummaryOut(
+            id=day.id,
+            day_index=day.day_index,
+            date=day.date,
+            title=day.title,
+            stop_count=n,
+            weather=weather_out(weather[day.date], trip.base_city),
+        )
+        for day, n in days
     ]
 
 
@@ -47,7 +57,7 @@ async def _reactions(
     return counts, mine
 
 
-def stop_out(stop: Stop, reaction_count: int, my_reaction: str | None) -> StopOut:
+def stop_out(stop: Stop, reaction_count: int, my_reaction: str | None, weather: DayWeather) -> StopOut:
     return StopOut(
         id=stop.id,
         position=stop.position,
@@ -60,6 +70,7 @@ def stop_out(stop: Stop, reaction_count: int, my_reaction: str | None) -> StopOu
         note=stop.note,
         reaction_count=reaction_count,
         my_reaction=my_reaction,
+        temperature=stop_temperature(weather, stop.time),
     )
 
 
@@ -71,6 +82,8 @@ async def day_detail(session: AsyncSession, day: Day, membership: Membership) ->
         gap = travel_gap(haversine_km(a.lat, a.lng, b.lat, b.lng))
         gaps.append(GapOut(km=round(gap.km, 2), mode=gap.mode, minutes=gap.minutes, label=gap.label))
     km = route_km([(s.lat, s.lng) for s in stops])
+    trip = membership.trip
+    weather = (await weather_for_dates(trip.base_lat, trip.base_lng, trip.timezone, [day.date]))[day.date]
     return DayDetailOut(
         id=day.id,
         trip_id=day.trip_id,
@@ -78,10 +91,11 @@ async def day_detail(session: AsyncSession, day: Day, membership: Membership) ->
         date=day.date,
         title=day.title,
         can_edit=membership.can_edit,
-        stops=[stop_out(s, counts.get(s.id, 0), mine.get(s.id)) for s in stops],
+        stops=[stop_out(s, counts.get(s.id, 0), mine.get(s.id), weather) for s in stops],
         gaps=gaps,
         distance_km=round(km, 2),
         distance_label=distance_label(km),
+        weather=weather_out(weather, trip.base_city),
     )
 
 

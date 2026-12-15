@@ -1,4 +1,5 @@
 import os
+from datetime import date
 from collections.abc import AsyncIterator, Awaitable, Callable, Iterator
 from pathlib import Path
 
@@ -13,6 +14,8 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_asyn
 from app.config import Settings, get_settings
 from app.db import get_session
 from app.main import create_app
+from app.weather import service as weather_service
+from app.weather.cache import weather_cache
 from tests.google_tokens import CLIENT_ID
 
 API_ROOT = Path(__file__).resolve().parents[2]
@@ -48,6 +51,16 @@ async def sessionmaker(migrated_db: str) -> AsyncIterator[async_sessionmaker[Asy
 async def session(sessionmaker: async_sessionmaker[AsyncSession]) -> AsyncIterator[AsyncSession]:
     async with sessionmaker() as s:
         yield s
+
+
+@pytest.fixture(autouse=True)
+def far_from_trips(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
+    """By default "today" is long before the test trips, so no test reaches Open-Meteo.
+    Weather tests pin their own date and mock the call."""
+    monkeypatch.setattr(weather_service, "today_in", lambda _tz: date(2026, 1, 1))
+    weather_cache.clear()
+    yield
+    weather_cache.clear()
 
 
 @pytest.fixture

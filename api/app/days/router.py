@@ -9,7 +9,7 @@ router = APIRouter(tags=["days"])
 
 @router.get("/trips/{trip_id}/days", response_model=list[DaySummaryOut])
 async def get_trip_days(membership: MemberDep, session: SessionDep) -> list[DaySummaryOut]:
-    return await list_days(session, membership.trip.id)
+    return await list_days(session, membership.trip)
 
 
 @router.get("/days/{day_id}", response_model=DayDetailOut)

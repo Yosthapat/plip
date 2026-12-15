@@ -8,7 +8,7 @@ Plan a trip day by day, keep a shared photo diary with the people on it, and sha
 
 Mobile first (375–430 px), centered at 480 px on larger screens.
 
-> **Status:** M1 (scaffold), M2 (sign-in and trips) and M3 (day plan) are done. See [`plan.md`](plan.md) for the milestones and what's next.
+> **Status:** M1 (scaffold), M2 (sign-in and trips), M3 (day plan) and M4 (weather) are done. See [`plan.md`](plan.md) for the milestones and what's next.
 
 ## Docs
 
@@ -204,6 +204,7 @@ browser ──> Cloudflare R2 (photos, presigned URLs)
 | Postgres | Neon free plan | 1 GB per project, scales to zero, no card needed |
 | Photos | Cloudflare R2 | 10 GB storage, free egress. Cloudflare may ask for a payment method to enable R2. |
 | Sign in with Google | Google Cloud OAuth client ID | Free, no limit that matters here |
+| Weather, place search | Open-Meteo, Nominatim | Free, no sign-up or key. The API calls them and caches the results. |
 
 Notes:
 

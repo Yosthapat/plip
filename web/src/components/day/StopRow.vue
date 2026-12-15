@@ -13,7 +13,10 @@ defineEmits<{
   handleDown: [event: PointerEvent]
 }>()
 
-const meta = computed(() => CATEGORY_LABELS[props.stop.category])
+const meta = computed(() => {
+  const category = CATEGORY_LABELS[props.stop.category]
+  return props.stop.temperature === null ? category : `${category} · ${props.stop.temperature}°`
+})
 </script>
 
 <template>
